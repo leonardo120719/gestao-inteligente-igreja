@@ -1,10 +1,23 @@
 {
-  "name":"gestao-inteligente-igreja",
-  "version":"0.1.0",
-  "private":true,
-  "description":"Aplicativo de administração e escalas de igreja",
-  "main":"server.js",
-  "scripts":{"start":"node server.js"},
-  "engines":{"node":">=20"},
-  "dependencies":{"express":"^4.21.2","pg":"^8.13.1"}
+  "name": "gestao-inteligente-igreja",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Aplicativo de administração e escalas de igreja",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "android:sync": "npx cap sync android",
+    "android:open": "npx cap open android"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1",
+    "@capacitor/core": "^7.4.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.4.3"
+  }
 }
