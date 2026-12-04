@@ -1,0 +1,9 @@
+{
+  "appId": "com.gestaoigreja.app",
+  "appName": "Gestão da Igreja",
+  "webDir": "public",
+  "bundledWebRuntime": false,
+  "server": {
+    "androidScheme": "https"
+  }
+}
