@@ -69,9 +69,33 @@ function saveEvent(){const title=$("title").value.trim(),date=$("date").value,ti
 function details(e){return (localStorage.getItem(CKEY)||"Igreja")+"\n"+e.type+": "+e.title+"\nData: "+e.date+" às "+e.time+"\nResponsável: "+(e.people||"A definir")+"\n"+(e.notes||"");}
 function poster(e){const c=document.createElement("canvas");c.width=1080;c.height=1350;const x=c.getContext("2d"),g=x.createLinearGradient(0,0,1080,1350);g.addColorStop(0,"#10251f");g.addColorStop(1,"#315f49");x.fillStyle=g;x.fillRect(0,0,1080,1350);x.fillStyle="#d5b76b";x.fillRect(70,95,940,7);x.textAlign="center";x.fillStyle="#fff";x.font="bold 42px Arial";x.fillText((localStorage.getItem(CKEY)||"PROGRAMAÇÃO DA IGREJA").toUpperCase(),540,190,900);x.fillStyle="#e5cf94";x.font="bold 34px Arial";x.fillText(e.type.toUpperCase(),540,330,900);x.fillStyle="#fff";x.font="bold 66px Arial";wrap(x,e.title,540,470,850,82);x.fillStyle="#f3e8ca";x.font="42px Arial";x.fillText(e.date.split("-").reverse().join("/")+" • "+e.time,540,790,900);x.fillStyle="#fff";x.font="34px Arial";wrap(x,"Responsável: "+(e.people||"A definir"),540,900,850,50);wrap(x,e.notes||"",540,1020,850,44);x.fillStyle="#d5b76b";x.fillRect(70,1190,940,5);x.fillStyle="#fff";x.font="28px Arial";x.fillText("Participe conosco!",540,1260);return new Promise(resolve=>c.toBlob(resolve,"image/png"));}
 function wrap(ctx,text,cx,y,width,lineHeight){let line="",lines=[];for(const word of String(text||"").split(/\s+/)){const test=line?line+" "+word:word;if(ctx.measureText(test).width>width&&line){lines.push(line);line=word;}else line=test;}if(line)lines.push(line);lines.slice(0,4).forEach((s,i)=>ctx.fillText(s,cx,y+i*lineHeight,width));}
-async function shareEvent(id){const e=read(KEY).find(x=>x.id===id);if(!e)return;try{const blob=await poster(e),file=new File([blob],"planejamento-igreja.png",{type:"image/png"});if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({title:e.title,text:details(e),files:[file]});}else{const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="planejamento-igreja.png";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);alert("Imagem criada. Anexe a imagem ao grupo do WhatsApp.");}}catch(err){if(err.name!=="AbortError")alert("Falha ao criar/compartilhar imagem: "+err.message);}}
-function launchWhatsApp(text=""){const encoded=encodeURIComponent(text);const isAndroid=/Android/i.test(navigator.userAgent);const appUrl="whatsapp://send"+(text?"?text="+encoded:"");const intentUrl="intent://send"+(text?"?text="+encoded:"")+"#Intent;scheme=whatsapp;package=com.whatsapp;end";if(isAndroid){window.location.href=intentUrl;setTimeout(()=>{if(document.visibilityState==="visible"){window.location.href=appUrl;}},900);}else{window.location.href=appUrl;setTimeout(()=>{if(document.visibilityState==="visible"){window.open("https://www.whatsapp.com/download/","_blank");}},1200);}} 
-function openWhatsApp(e){if(!e){launchWhatsApp();return;}launchWhatsApp(details(e));}
+async function shareNative(title,text,blob=null){
+  const cap=window.Capacitor;
+  const plugins=cap&&cap.Plugins?cap.Plugins:{};
+  const nativeShare=plugins.Share;
+  if(nativeShare){
+    let files=[];
+    if(blob&&plugins.Filesystem){
+      const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(blob);});
+      const saved=await plugins.Filesystem.writeFile({path:"planejamento-igreja-"+Date.now()+".png",data,directory:"CACHE"});
+      files=[saved.uri||saved.path];
+    }
+    return nativeShare.share({title,text,dialogTitle:"Compartilhar programação",...(files.length?{files}: {})});
+  }
+  if(blob){
+    const file=new File([blob],"planejamento-igreja.png",{type:"image/png"});
+    if(navigator.share&&navigator.canShare&&navigator.canShare({files:[file]}))return navigator.share({title,text,files:[file]});
+  }
+  if(navigator.share)return navigator.share({title,text});
+  if(navigator.clipboard){await navigator.clipboard.writeText(text);alert("Texto copiado. Abra o WhatsApp, escolha o grupo e cole a mensagem.");return;}
+  throw new Error("Este aparelho não disponibilizou o compartilhamento. Atualize o aplicativo e tente novamente.");
+}
+async function shareEvent(id){const e=read(KEY).find(x=>x.id===id);if(!e)return;try{const blob=await poster(e);await shareNative(e.title,details(e),blob);}catch(err){if(err.name!=="AbortError")alert("Não foi possível abrir o compartilhamento: "+err.message);}}
+async function openWhatsApp(e){const text=e?details(e):"";
+try{const cap=window.Capacitor;const nativeShare=cap&&cap.Plugins&&cap.Plugins.Share;if(nativeShare){await nativeShare.share({title:"Gestão Inteligente da Igreja",text,dialogTitle:"Enviar pelo WhatsApp ou outro aplicativo"});return;}
+if(navigator.share){await navigator.share({title:"Gestão Inteligente da Igreja",text});return;}
+window.location.href="https://wa.me/?text="+encodeURIComponent(text);
+}catch(err){if(err.name!=="AbortError")alert("Não foi possível abrir o compartilhamento: "+err.message);}}
 function addCalendar(id){const e=read(KEY).find(x=>x.id===id);if(!e)return;const start=e.date.replace(/-/g,"")+"T"+e.time.replace(":","")+"00",endDate=new Date(e.date+"T"+e.time);endDate.setHours(endDate.getHours()+1);const pad=n=>String(n).padStart(2,"0"),end=endDate.getFullYear()+pad(endDate.getMonth()+1)+pad(endDate.getDate())+"T"+pad(endDate.getHours())+pad(endDate.getMinutes())+"00";const ics=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Gestao Igreja//PT-BR","BEGIN:VEVENT","UID:"+e.id+"@gestaoigreja","DTSTART:"+start,"DTEND:"+end,"SUMMARY:"+e.title.replace(/[,;\\]/g," "),"DESCRIPTION:"+details(e).replace(/\n/g,"\\n").replace(/[,;\\]/g," "),"END:VEVENT","END:VCALENDAR"].join("\r\n");const blob=new Blob([ics],{type:"text/calendar;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="evento-igreja.ics";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function approve(id){save(KEY,read(KEY).map(e=>e.id===id?{...e,status:"Aprovado"}:e));render();}
 function removeEvent(id){if(!confirm("Excluir este planejamento?"))return;save(KEY,read(KEY).filter(e=>e.id!==id));render();}
