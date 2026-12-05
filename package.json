@@ -15,7 +15,9 @@
   "dependencies": {
     "express": "^4.21.2",
     "pg": "^8.13.1",
-    "@capacitor/core": "^7.4.3"
+    "@capacitor/core": "^7.4.3",
+    "@capacitor/share": "^7.0.1",
+    "@capacitor/filesystem": "^7.0.1"
   },
   "devDependencies": {
     "@capacitor/cli": "^7.4.3",
